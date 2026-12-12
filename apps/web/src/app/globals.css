@@ -1,0 +1,64 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light;
+  --forest-charcoal: #202c2a;
+  --warm-mineral: #d8d7c9;
+  --heat-amber: #d99a43;
+  --industrial-green: #668b78;
+  --safety-red: #a74437;
+  --mineral-paper: #f1f0e8;
+  --charcoal-muted: #58625e;
+  --line-mineral: #b8b9ab;
+  --font-body: "IBM Plex Sans Variable", "IBM Plex Sans", sans-serif;
+  --font-instrument: "IBM Plex Mono", monospace;
+  background: var(--mineral-paper);
+  color: var(--forest-charcoal);
+  font-family: var(--font-body);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+@theme inline {
+  --color-forest-charcoal: var(--forest-charcoal);
+  --color-warm-mineral: var(--warm-mineral);
+  --color-heat-amber: var(--heat-amber);
+  --color-industrial-green: var(--industrial-green);
+  --color-safety-red: var(--safety-red);
+  --font-sans: var(--font-body);
+  --font-mono: var(--font-instrument);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  min-height: 100vh;
+  margin: 0;
+}
+
+a {
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 3px solid var(--heat-amber);
+  outline-offset: 3px;
+}
+
+.skip-link {
+  position: absolute;
+  z-index: 10;
+  top: 0.75rem;
+  left: 0.75rem;
+  transform: translateY(-180%);
+  border: 2px solid var(--forest-charcoal);
+  background: var(--mineral-paper);
+  padding: 0.65rem 0.85rem;
+  font-weight: 600;
+}
+
+.skip-link:focus {
+  transform: translateY(0);
+}

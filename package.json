@@ -1,0 +1,26 @@
+{
+  "name": "shadeshift",
+  "private": true,
+  "packageManager": "pnpm@10.34.10",
+  "engines": {
+    "node": ">=26.0.0 <27.0.0",
+    "pnpm": "10.34.10"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @shadeshift/contracts build && pnpm --parallel --filter @shadeshift/web --filter @shadeshift/api dev",
+    "dev:web": "pnpm --filter @shadeshift/web dev",
+    "dev:api": "pnpm --filter @shadeshift/contracts build && pnpm --filter @shadeshift/api dev",
+    "build": "pnpm -r --if-present build",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "test": "pnpm -r --if-present test",
+    "test:e2e": "pnpm --filter @shadeshift/web build && node scripts/run-e2e.mjs",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "db:generate": "pnpm --filter @shadeshift/api prisma:generate",
+    "db:validate": "pnpm --filter @shadeshift/api prisma:validate"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0",
+    "prettier": "3.10.2"
+  }
+}
