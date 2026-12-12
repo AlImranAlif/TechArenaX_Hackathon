@@ -6,3 +6,642 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+enum OrganizationStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum UserStatus {
+  ACTIVE
+  DEACTIVATED
+}
+
+enum MembershipStatus {
+  INVITED
+  ACTIVE
+  SUSPENDED
+}
+
+enum FacilityStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum WorkZoneStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum WorkerStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum AcclimatizationPhase {
+  UNKNOWN
+  NOT_ACCLIMATIZED
+  IN_PROGRESS
+  ACCLIMATIZED
+}
+
+enum TaskIntensity {
+  LIGHT
+  MODERATE
+  HEAVY
+  VERY_HEAVY
+}
+
+enum EnvironmentalMetric {
+  WBGT
+  AIR_TEMPERATURE
+  NATURAL_WET_BULB_TEMPERATURE
+  GLOBE_TEMPERATURE
+  RELATIVE_HUMIDITY
+  WIND_SPEED
+  SOLAR_RADIATION
+}
+
+enum EnvironmentalUnit {
+  CELSIUS
+  PERCENT
+  METERS_PER_SECOND
+  WATTS_PER_SQUARE_METER
+}
+
+enum MeasurementClassification {
+  MEASURED
+  ESTIMATED
+}
+
+enum MeasurementSourceType {
+  INSTRUMENT
+  MANUAL
+  WEATHER_SERVICE
+  IMPORTED
+}
+
+enum MeasurementQuality {
+  HIGH
+  ACCEPTABLE
+  LOW
+  INVALID
+  UNKNOWN
+}
+
+enum RiskLevel {
+  UNKNOWN
+  LOW
+  MODERATE
+  HIGH
+  EXTREME
+}
+
+enum WbgtProvenance {
+  MEASURED
+  ESTIMATED
+  UNAVAILABLE
+}
+
+enum ShiftStatus {
+  DRAFT
+  READY
+  PUBLISHED
+  COMPLETED
+  CANCELLED
+}
+
+enum ScheduleProposalStatus {
+  DRAFT
+  IN_REVIEW
+  APPROVED
+  PUBLISHED
+  REJECTED
+  SUPERSEDED
+}
+
+enum SafetyActionType {
+  HYDRATION
+  REST_BREAK
+  COOLING
+  PERSONAL_PROTECTIVE_EQUIPMENT
+  MONITORING
+  TRAINING
+  OTHER
+}
+
+enum SafetyActionStatus {
+  OPEN
+  IN_PROGRESS
+  COMPLETED
+  VERIFIED
+  WAIVED
+}
+
+enum CheckInStatus {
+  CLEARED
+  RESTRICTIONS_REPORTED
+  SYMPTOMS_REPORTED
+  ESCALATED
+}
+
+enum IncidentType {
+  HEAT_ILLNESS
+  NEAR_MISS
+  EQUIPMENT_FAILURE
+  OTHER
+}
+
+enum IncidentSeverity {
+  NEAR_MISS
+  MINOR
+  MODERATE
+  SERIOUS
+  CRITICAL
+}
+
+enum IncidentStatus {
+  REPORTED
+  UNDER_REVIEW
+  ACTION_REQUIRED
+  CLOSED
+}
+
+enum AuditAction {
+  CREATE
+  UPDATE
+  DELETE
+  APPROVE
+  PUBLISH
+  LOGIN
+  EXPORT
+}
+
+model Organization {
+  id                     String                        @id @default(uuid()) @db.Uuid
+  name                   String                        @db.VarChar(160)
+  slug                   String                        @unique @db.VarChar(100)
+  timeZone               String                        @default("UTC") @db.VarChar(64)
+  status                 OrganizationStatus            @default(ACTIVE)
+  createdAt              DateTime                      @default(now()) @db.Timestamptz(6)
+  updatedAt              DateTime                      @updatedAt @db.Timestamptz(6)
+  memberships            OrganizationMembership[]
+  roles                  Role[]
+  facilities             Facility[]
+  zones                  WorkZone[]
+  workers                Worker[]
+  acclimatizationRecords WorkerAcclimatizationRecord[]
+  tasks                  Task[]
+  measurements           EnvironmentalMeasurement[]
+  assessments            HeatRiskAssessment[]
+  shifts                 Shift[]
+  proposals              ScheduleProposal[]
+  assignments            ScheduleAssignment[]
+  safetyActions          SafetyAction[]
+  checkIns               WorkerCheckIn[]
+  incidents              Incident[]
+  auditLogs              AuditLog[]
+
+  @@index([status])
+}
+
+model User {
+  id             String                   @id @default(uuid()) @db.Uuid
+  email          String                   @unique @db.VarChar(320)
+  displayName    String                   @db.VarChar(160)
+  externalAuthId String?                  @unique @db.VarChar(255)
+  status         UserStatus               @default(ACTIVE)
+  lastLoginAt    DateTime?                @db.Timestamptz(6)
+  createdAt      DateTime                 @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime                 @updatedAt @db.Timestamptz(6)
+  memberships    OrganizationMembership[]
+}
+
+model OrganizationMembership {
+  id                             String                        @id @default(uuid()) @db.Uuid
+  organizationId                 String                        @db.Uuid
+  userId                         String                        @db.Uuid
+  roleId                         String                        @db.Uuid
+  status                         MembershipStatus              @default(INVITED)
+  invitedAt                      DateTime?                     @db.Timestamptz(6)
+  joinedAt                       DateTime?                     @db.Timestamptz(6)
+  createdAt                      DateTime                      @default(now()) @db.Timestamptz(6)
+  updatedAt                      DateTime                      @updatedAt @db.Timestamptz(6)
+  organization                   Organization                  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user                           User                          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role                           Role                          @relation(fields: [organizationId, roleId], references: [organizationId, id], onDelete: Restrict)
+  acclimatizationRecordsRecorded WorkerAcclimatizationRecord[] @relation("AcclimatizationRecordedBy")
+  measurementsRecorded           EnvironmentalMeasurement[]    @relation("MeasurementRecordedBy")
+  assessmentsCreated             HeatRiskAssessment[]          @relation("AssessmentCreatedBy")
+  shiftsCreated                  Shift[]                       @relation("ShiftCreatedBy")
+  proposalsCreated               ScheduleProposal[]            @relation("ScheduleProposedBy")
+  proposalsReviewed              ScheduleProposal[]            @relation("ScheduleReviewedBy")
+  proposalsApproved              ScheduleProposal[]            @relation("ScheduleApprovedBy")
+  safetyActionsVerified          SafetyAction[]                @relation("SafetyActionVerifiedBy")
+  incidentsReported              Incident[]                    @relation("IncidentReportedBy")
+  auditLogs                      AuditLog[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, userId])
+  @@index([organizationId, roleId])
+  @@index([userId, status])
+}
+
+model Role {
+  id             String                   @id @default(uuid()) @db.Uuid
+  organizationId String                   @db.Uuid
+  name           String                   @db.VarChar(80)
+  description    String?                  @db.VarChar(500)
+  isSystem       Boolean                  @default(false)
+  createdAt      DateTime                 @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime                 @updatedAt @db.Timestamptz(6)
+  organization   Organization             @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  memberships    OrganizationMembership[]
+  permissions    RolePermission[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, name])
+  @@index([organizationId])
+}
+
+model Permission {
+  id          String           @id @default(uuid()) @db.Uuid
+  code        String           @unique @db.VarChar(120)
+  description String?          @db.VarChar(500)
+  createdAt   DateTime         @default(now()) @db.Timestamptz(6)
+  roles       RolePermission[]
+}
+
+model RolePermission {
+  organizationId String     @db.Uuid
+  roleId         String     @db.Uuid
+  permissionId   String     @db.Uuid
+  createdAt      DateTime   @default(now()) @db.Timestamptz(6)
+  role           Role       @relation(fields: [organizationId, roleId], references: [organizationId, id], onDelete: Cascade)
+  permission     Permission @relation(fields: [permissionId], references: [id], onDelete: Restrict)
+
+  @@id([organizationId, roleId, permissionId])
+  @@index([permissionId])
+}
+
+model Facility {
+  id             String                     @id @default(uuid()) @db.Uuid
+  organizationId String                     @db.Uuid
+  code           String                     @db.VarChar(80)
+  name           String                     @db.VarChar(160)
+  address        String?                    @db.VarChar(500)
+  timeZone       String                     @db.VarChar(64)
+  status         FacilityStatus             @default(ACTIVE)
+  createdAt      DateTime                   @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime                   @updatedAt @db.Timestamptz(6)
+  organization   Organization               @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  zones          WorkZone[]
+  workers        Worker[]
+  measurements   EnvironmentalMeasurement[]
+  shifts         Shift[]
+  incidents      Incident[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, code])
+  @@index([organizationId, status])
+}
+
+model WorkZone {
+  id             String                     @id @default(uuid()) @db.Uuid
+  organizationId String                     @db.Uuid
+  facilityId     String                     @db.Uuid
+  code           String                     @db.VarChar(80)
+  name           String                     @db.VarChar(160)
+  description    String?                    @db.VarChar(500)
+  status         WorkZoneStatus             @default(ACTIVE)
+  createdAt      DateTime                   @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime                   @updatedAt @db.Timestamptz(6)
+  organization   Organization               @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  facility       Facility                   @relation(fields: [organizationId, facilityId], references: [organizationId, id], onDelete: Restrict)
+  homeWorkers    Worker[]                   @relation("WorkerHomeZone")
+  defaultTasks   Task[]                     @relation("TaskDefaultZone")
+  measurements   EnvironmentalMeasurement[]
+  assessments    HeatRiskAssessment[]
+  assignments    ScheduleAssignment[]
+  safetyActions  SafetyAction[]
+  checkIns       WorkerCheckIn[]
+  incidents      Incident[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, id, facilityId])
+  @@unique([organizationId, facilityId, code])
+  @@index([organizationId, facilityId, status])
+}
+
+model Worker {
+  id                     String                        @id @default(uuid()) @db.Uuid
+  organizationId         String                        @db.Uuid
+  facilityId             String?                       @db.Uuid
+  homeZoneId             String?                       @db.Uuid
+  employeeCode           String?                       @db.VarChar(80)
+  displayName            String                        @db.VarChar(160)
+  jobTitle               String?                       @db.VarChar(120)
+  status                 WorkerStatus                  @default(ACTIVE)
+  hiredAt                DateTime?                     @db.Date
+  createdAt              DateTime                      @default(now()) @db.Timestamptz(6)
+  updatedAt              DateTime                      @updatedAt @db.Timestamptz(6)
+  organization           Organization                  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  facility               Facility?                     @relation(fields: [organizationId, facilityId], references: [organizationId, id], onDelete: Restrict)
+  homeZone               WorkZone?                     @relation("WorkerHomeZone", fields: [organizationId, homeZoneId], references: [organizationId, id], onDelete: Restrict)
+  acclimatizationRecords WorkerAcclimatizationRecord[]
+  assignments            ScheduleAssignment[]
+  safetyActions          SafetyAction[]
+  checkIns               WorkerCheckIn[]
+  incidents              Incident[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, employeeCode])
+  @@index([organizationId, status])
+  @@index([organizationId, facilityId])
+}
+
+model WorkerAcclimatizationRecord {
+  id                     String                  @id @default(uuid()) @db.Uuid
+  organizationId         String                  @db.Uuid
+  workerId               String                  @db.Uuid
+  recordedByMembershipId String?                 @db.Uuid
+  phase                  AcclimatizationPhase    @default(UNKNOWN)
+  effectiveFrom          DateTime                @db.Date
+  effectiveTo            DateTime?               @db.Date
+  source                 String                  @db.VarChar(160)
+  notes                  String?                 @db.VarChar(2000)
+  recordedAt             DateTime                @default(now()) @db.Timestamptz(6)
+  createdAt              DateTime                @default(now()) @db.Timestamptz(6)
+  organization           Organization            @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  worker                 Worker                  @relation(fields: [organizationId, workerId], references: [organizationId, id], onDelete: Restrict)
+  recordedBy             OrganizationMembership? @relation("AcclimatizationRecordedBy", fields: [organizationId, recordedByMembershipId], references: [organizationId, id], onDelete: Restrict)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, workerId, effectiveFrom])
+  @@index([organizationId, phase, effectiveFrom])
+}
+
+model Task {
+  id             String               @id @default(uuid()) @db.Uuid
+  organizationId String               @db.Uuid
+  defaultZoneId  String?              @db.Uuid
+  code           String               @db.VarChar(80)
+  name           String               @db.VarChar(160)
+  description    String?              @db.VarChar(1000)
+  intensity      TaskIntensity
+  minimumCrew    Int                  @default(1)
+  isActive       Boolean              @default(true)
+  createdAt      DateTime             @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime             @updatedAt @db.Timestamptz(6)
+  organization   Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  defaultZone    WorkZone?            @relation("TaskDefaultZone", fields: [organizationId, defaultZoneId], references: [organizationId, id], onDelete: Restrict)
+  assignments    ScheduleAssignment[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, code])
+  @@index([organizationId, intensity, isActive])
+}
+
+model EnvironmentalMeasurement {
+  id                     String                    @id @default(uuid()) @db.Uuid
+  organizationId         String                    @db.Uuid
+  facilityId             String                    @db.Uuid
+  zoneId                 String?                   @db.Uuid
+  recordedByMembershipId String?                   @db.Uuid
+  metric                 EnvironmentalMetric
+  value                  Decimal                   @db.Decimal(12, 4)
+  unit                   EnvironmentalUnit
+  classification         MeasurementClassification
+  sourceType             MeasurementSourceType
+  sourceName             String                    @db.VarChar(160)
+  sourceReference        String?                   @db.VarChar(255)
+  quality                MeasurementQuality        @default(UNKNOWN)
+  observedAt             DateTime                  @db.Timestamptz(6)
+  recordedAt             DateTime                  @default(now()) @db.Timestamptz(6)
+  rawPayload             Json?
+  notes                  String?                   @db.VarChar(2000)
+  createdAt              DateTime                  @default(now()) @db.Timestamptz(6)
+  organization           Organization              @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  facility               Facility                  @relation(fields: [organizationId, facilityId], references: [organizationId, id], onDelete: Restrict)
+  zone                   WorkZone?                 @relation(fields: [organizationId, zoneId, facilityId], references: [organizationId, id, facilityId], onDelete: Restrict)
+  recordedBy             OrganizationMembership?   @relation("MeasurementRecordedBy", fields: [organizationId, recordedByMembershipId], references: [organizationId, id], onDelete: Restrict)
+  assessments            HeatRiskAssessment[]
+
+  @@unique([organizationId, id])
+  @@index([organizationId, facilityId, observedAt])
+  @@index([organizationId, zoneId, observedAt])
+  @@index([organizationId, metric, observedAt])
+  @@index([organizationId, classification, observedAt])
+  @@index([organizationId, sourceType, observedAt])
+}
+
+model HeatRiskAssessment {
+  id                    String                    @id @default(uuid()) @db.Uuid
+  organizationId        String                    @db.Uuid
+  zoneId                String                    @db.Uuid
+  wbgtMeasurementId     String?                   @db.Uuid
+  createdByMembershipId String?                   @db.Uuid
+  riskLevel             RiskLevel
+  wbgtProvenance        WbgtProvenance            @default(UNAVAILABLE)
+  wbgtValueCelsius      Decimal?                  @db.Decimal(7, 3)
+  assessedAt            DateTime                  @default(now()) @db.Timestamptz(6)
+  assessmentVersion     String                    @db.VarChar(80)
+  safetyRuleVersion     String                    @db.VarChar(80)
+  inputSnapshot         Json
+  recommendation        Json?
+  createdAt             DateTime                  @default(now()) @db.Timestamptz(6)
+  organization          Organization              @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  zone                  WorkZone                  @relation(fields: [organizationId, zoneId], references: [organizationId, id], onDelete: Restrict)
+  wbgtMeasurement       EnvironmentalMeasurement? @relation(fields: [organizationId, wbgtMeasurementId], references: [organizationId, id], onDelete: Restrict)
+  createdBy             OrganizationMembership?   @relation("AssessmentCreatedBy", fields: [organizationId, createdByMembershipId], references: [organizationId, id], onDelete: Restrict)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, zoneId, assessedAt])
+  @@index([organizationId, riskLevel, assessedAt])
+}
+
+model Shift {
+  id                    String                  @id @default(uuid()) @db.Uuid
+  organizationId        String                  @db.Uuid
+  facilityId            String                  @db.Uuid
+  createdByMembershipId String?                 @db.Uuid
+  name                  String                  @db.VarChar(160)
+  startsAt              DateTime                @db.Timestamptz(6)
+  endsAt                DateTime                @db.Timestamptz(6)
+  timeZone              String                  @db.VarChar(64)
+  status                ShiftStatus             @default(DRAFT)
+  publishedAt           DateTime?               @db.Timestamptz(6)
+  createdAt             DateTime                @default(now()) @db.Timestamptz(6)
+  updatedAt             DateTime                @updatedAt @db.Timestamptz(6)
+  organization          Organization            @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  facility              Facility                @relation(fields: [organizationId, facilityId], references: [organizationId, id], onDelete: Restrict)
+  createdBy             OrganizationMembership? @relation("ShiftCreatedBy", fields: [organizationId, createdByMembershipId], references: [organizationId, id], onDelete: Restrict)
+  proposals             ScheduleProposal[]
+  safetyActions         SafetyAction[]
+  checkIns              WorkerCheckIn[]
+  incidents             Incident[]
+
+  @@unique([organizationId, id])
+  @@index([organizationId, facilityId, startsAt])
+  @@index([organizationId, status, startsAt])
+}
+
+model ScheduleProposal {
+  id                     String                  @id @default(uuid()) @db.Uuid
+  organizationId         String                  @db.Uuid
+  shiftId                String                  @db.Uuid
+  proposedByMembershipId String                  @db.Uuid
+  reviewedByMembershipId String?                 @db.Uuid
+  approvedByMembershipId String?                 @db.Uuid
+  revision               Int                     @default(1)
+  status                 ScheduleProposalStatus  @default(DRAFT)
+  algorithmVersion       String                  @db.VarChar(80)
+  safetyRuleVersion      String                  @db.VarChar(80)
+  inputSnapshot          Json
+  resultSummary          Json?
+  reviewedAt             DateTime?               @db.Timestamptz(6)
+  approvedAt             DateTime?               @db.Timestamptz(6)
+  publishedAt            DateTime?               @db.Timestamptz(6)
+  createdAt              DateTime                @default(now()) @db.Timestamptz(6)
+  updatedAt              DateTime                @updatedAt @db.Timestamptz(6)
+  organization           Organization            @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  shift                  Shift                   @relation(fields: [organizationId, shiftId], references: [organizationId, id], onDelete: Restrict)
+  proposedBy             OrganizationMembership  @relation("ScheduleProposedBy", fields: [organizationId, proposedByMembershipId], references: [organizationId, id], onDelete: Restrict)
+  reviewedBy             OrganizationMembership? @relation("ScheduleReviewedBy", fields: [organizationId, reviewedByMembershipId], references: [organizationId, id], onDelete: Restrict)
+  approvedBy             OrganizationMembership? @relation("ScheduleApprovedBy", fields: [organizationId, approvedByMembershipId], references: [organizationId, id], onDelete: Restrict)
+  assignments            ScheduleAssignment[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, id, shiftId])
+  @@unique([organizationId, shiftId, revision])
+  @@index([organizationId, status, createdAt])
+}
+
+model ScheduleAssignment {
+  id             String           @id @default(uuid()) @db.Uuid
+  organizationId String           @db.Uuid
+  proposalId     String           @db.Uuid
+  shiftId        String           @db.Uuid
+  workerId       String           @db.Uuid
+  taskId         String           @db.Uuid
+  zoneId         String           @db.Uuid
+  startsAt       DateTime         @db.Timestamptz(6)
+  endsAt         DateTime         @db.Timestamptz(6)
+  createdAt      DateTime         @default(now()) @db.Timestamptz(6)
+  organization   Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  proposal       ScheduleProposal @relation(fields: [organizationId, proposalId, shiftId], references: [organizationId, id, shiftId], onDelete: Cascade)
+  worker         Worker           @relation(fields: [organizationId, workerId], references: [organizationId, id], onDelete: Restrict)
+  task           Task             @relation(fields: [organizationId, taskId], references: [organizationId, id], onDelete: Restrict)
+  zone           WorkZone         @relation(fields: [organizationId, zoneId], references: [organizationId, id], onDelete: Restrict)
+  safetyActions  SafetyAction[]
+
+  @@unique([organizationId, id])
+  @@index([organizationId, proposalId])
+  @@index([organizationId, workerId, startsAt])
+  @@index([organizationId, zoneId, startsAt])
+  @@index([organizationId, taskId, startsAt])
+}
+
+model SafetyAction {
+  id                     String                  @id @default(uuid()) @db.Uuid
+  organizationId         String                  @db.Uuid
+  shiftId                String?                 @db.Uuid
+  assignmentId           String?                 @db.Uuid
+  workerId               String?                 @db.Uuid
+  zoneId                 String?                 @db.Uuid
+  verifiedByMembershipId String?                 @db.Uuid
+  type                   SafetyActionType
+  status                 SafetyActionStatus      @default(OPEN)
+  title                  String                  @db.VarChar(180)
+  instructions           String?                 @db.VarChar(2000)
+  dueAt                  DateTime?               @db.Timestamptz(6)
+  completedAt            DateTime?               @db.Timestamptz(6)
+  verifiedAt             DateTime?               @db.Timestamptz(6)
+  evidence               Json?
+  createdAt              DateTime                @default(now()) @db.Timestamptz(6)
+  updatedAt              DateTime                @updatedAt @db.Timestamptz(6)
+  organization           Organization            @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  shift                  Shift?                  @relation(fields: [organizationId, shiftId], references: [organizationId, id], onDelete: Restrict)
+  assignment             ScheduleAssignment?     @relation(fields: [organizationId, assignmentId], references: [organizationId, id], onDelete: Restrict)
+  worker                 Worker?                 @relation(fields: [organizationId, workerId], references: [organizationId, id], onDelete: Restrict)
+  zone                   WorkZone?               @relation(fields: [organizationId, zoneId], references: [organizationId, id], onDelete: Restrict)
+  verifiedBy             OrganizationMembership? @relation("SafetyActionVerifiedBy", fields: [organizationId, verifiedByMembershipId], references: [organizationId, id], onDelete: Restrict)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, status, dueAt])
+  @@index([organizationId, workerId, status])
+  @@index([organizationId, shiftId])
+}
+
+model WorkerCheckIn {
+  id             String        @id @default(uuid()) @db.Uuid
+  organizationId String        @db.Uuid
+  workerId       String        @db.Uuid
+  shiftId        String?       @db.Uuid
+  zoneId         String?       @db.Uuid
+  status         CheckInStatus
+  symptoms       Json?
+  notes          String?       @db.VarChar(2000)
+  checkedInAt    DateTime      @default(now()) @db.Timestamptz(6)
+  createdAt      DateTime      @default(now()) @db.Timestamptz(6)
+  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  worker         Worker        @relation(fields: [organizationId, workerId], references: [organizationId, id], onDelete: Restrict)
+  shift          Shift?        @relation(fields: [organizationId, shiftId], references: [organizationId, id], onDelete: Restrict)
+  zone           WorkZone?     @relation(fields: [organizationId, zoneId], references: [organizationId, id], onDelete: Restrict)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, workerId, checkedInAt])
+  @@index([organizationId, status, checkedInAt])
+  @@index([organizationId, shiftId, checkedInAt])
+}
+
+model Incident {
+  id                     String                  @id @default(uuid()) @db.Uuid
+  organizationId         String                  @db.Uuid
+  facilityId             String                  @db.Uuid
+  zoneId                 String?                 @db.Uuid
+  workerId               String?                 @db.Uuid
+  shiftId                String?                 @db.Uuid
+  reportedByMembershipId String?                 @db.Uuid
+  type                   IncidentType
+  severity               IncidentSeverity
+  status                 IncidentStatus          @default(REPORTED)
+  occurredAt             DateTime                @db.Timestamptz(6)
+  reportedAt             DateTime                @default(now()) @db.Timestamptz(6)
+  description            String                  @db.VarChar(4000)
+  details                Json?
+  resolution             String?                 @db.VarChar(4000)
+  closedAt               DateTime?               @db.Timestamptz(6)
+  createdAt              DateTime                @default(now()) @db.Timestamptz(6)
+  updatedAt              DateTime                @updatedAt @db.Timestamptz(6)
+  organization           Organization            @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  facility               Facility                @relation(fields: [organizationId, facilityId], references: [organizationId, id], onDelete: Restrict)
+  zone                   WorkZone?               @relation(fields: [organizationId, zoneId, facilityId], references: [organizationId, id, facilityId], onDelete: Restrict)
+  worker                 Worker?                 @relation(fields: [organizationId, workerId], references: [organizationId, id], onDelete: Restrict)
+  shift                  Shift?                  @relation(fields: [organizationId, shiftId], references: [organizationId, id], onDelete: Restrict)
+  reportedBy             OrganizationMembership? @relation("IncidentReportedBy", fields: [organizationId, reportedByMembershipId], references: [organizationId, id], onDelete: Restrict)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, facilityId, occurredAt])
+  @@index([organizationId, status, severity, reportedAt])
+  @@index([organizationId, workerId, occurredAt])
+}
+
+model AuditLog {
+  id                String                  @id @default(uuid()) @db.Uuid
+  organizationId    String                  @db.Uuid
+  actorMembershipId String?                 @db.Uuid
+  action            AuditAction
+  entityType        String                  @db.VarChar(120)
+  entityId          String?                 @db.Uuid
+  changes           Json?
+  requestId         String?                 @db.VarChar(160)
+  occurredAt        DateTime                @default(now()) @db.Timestamptz(6)
+  organization      Organization            @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  actor             OrganizationMembership? @relation(fields: [organizationId, actorMembershipId], references: [organizationId, id], onDelete: Restrict)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, occurredAt])
+  @@index([organizationId, entityType, entityId, occurredAt])
+  @@index([organizationId, actorMembershipId, occurredAt])
+}
